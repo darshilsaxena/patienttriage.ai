@@ -147,6 +147,6 @@ PatientTriage.ai/
     └── DEMO_FOLDER_README.md       # Notes on the demo video deliverable (see file for status)
 ```
 
-## Team
+## Team DS
 
 Accenture Innovation Challenge 2026 — Round 2 submission. See competition portal for team registration details.
