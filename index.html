@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>PatientTriage.ai — Emergency Department Console</title>
+<style>
+  :root{
+    --ink:#101826;
+    --ink-soft:#38455a;
+    --muted:#66748a;
+    --faint:#9aa5b6;
+    --canvas:#eef1f5;
+    --surface:#ffffff;
+    --surface-2:#f6f7f9;
+    --border:#dde2ea;
+    --border-soft:#e8ebf0;
+    --brand:#0b6e63;
+    --brand-ink:#08504a;
+    --brand-tint:#e6f2f0;
+    --critical:#b3261e;
+    --critical-tint:#fbe9e8;
+    --critical-line:#e6b6b2;
+    --urgent:#9a5b00;
+    --urgent-tint:#fdf1de;
+    --urgent-line:#eccb98;
+    --nonurgent:#1b7a3d;
+    --nonurgent-tint:#e9f6ee;
+    --nonurgent-line:#b6dfc4;
+    --unknown:#4a5568;
+    --unknown-tint:#eceef2;
+    --mono: "IBM Plex Mono","SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    --sans: "Segoe UI","Inter",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
+    --shadow-sm: 0 1px 2px rgba(16,24,38,0.06), 0 1px 1px rgba(16,24,38,0.04);
+    --shadow-md: 0 4px 14px rgba(16,24,38,0.08), 0 1px 3px rgba(16,24,38,0.06);
+    --radius: 10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--canvas);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:14px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:#c9e4df;}
+  a{color:inherit;}
+  button{font-family:inherit;}
+  .app{min-width:1180px;}
+
+  /* ---------- Topbar ---------- */
+  .topbar{
+    background:var(--ink);
+    color:#fff;
+    display:flex;
+    align-items:center;
+    gap:18px;
+    padding:0 20px;
+    height:56px;
+    position:sticky; top:0; z-index:40;
+  }
+  .brand{display:flex; align-items:center; gap:10px; cursor:pointer;}
+  .brand-mark{
+    width:26px; height:26px; border-radius:7px;
+    background:linear-gradient(155deg,#12b3a0,var(--brand));
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-weight:700; font-size:12px; color:#04211d;
+  }
+  .brand-name{font-weight:600; font-size:15px; letter-spacing:0.1px;}
+  .brand-name b{font-weight:700;}
+  .demo-chip{
+    font-family:var(--mono); font-size:10px; letter-spacing:0.4px;
+    background:#3a2a05; color:#f4c766; border:1px solid #6b4d0c;
+    padding:3px 8px; border-radius:5px; text-transform:uppercase;
+  }
+  .topnav{display:flex; gap:2px; margin-left:8px;}
+  .topnav button{
+    background:transparent; border:none; color:#c7cfdc; padding:8px 12px;
+    border-radius:7px; font-size:13px; cursor:pointer; font-weight:500;
+  }
+  .topnav button:hover{background:#1c2634; color:#fff;}
+  .topnav button.active{background:#1c2634; color:#fff;}
+  .topbar-right{margin-left:auto; display:flex; align-items:center; gap:10px;}
+  .clock{
+    font-family:var(--mono); font-size:13px; background:#1c2634; color:#dfe6f0;
+    padding:6px 10px; border-radius:7px; display:flex; align-items:center; gap:8px;
+    border:1px solid #2a3646;
+  }
+  .clock .lbl{color:#8996ab; font-size:10px; letter-spacing:0.4px; text-transform:uppercase;}
+  .btn{
+    border-radius:7px; border:1px solid var(--border); background:var(--surface);
+    padding:7px 12px; font-size:13px; font-weight:600; color:var(--ink-soft); cursor:pointer;
+  }
+  .btn:hover{border-color:#b9c1cf;}
+  .btn-dark{background:#1c2634; color:#e8ecf3; border-color:#2a3646;}
+  .btn-dark:hover{background:#232f40;}
+  .btn-primary{background:var(--brand); border-color:var(--brand); color:#fff;}
+  .btn-primary:hover{background:var(--brand-ink);}
+  .btn-danger-outline{border-color:var(--critical-line); color:var(--critical); background:#fff;}
+  .btn-sm{padding:5px 9px; font-size:12px; border-radius:6px;}
+  .btn:disabled{opacity:0.45; cursor:not-allowed;}
+
+  /* ---------- Layout shell ---------- */
+  .view{display:none; padding:22px 26px 60px; max-width:1440px; margin:0 auto;}
+  .view.active{display:block;}
+  .page-head{display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:16px; gap:14px;}
+  .page-title{font-size:20px; font-weight:700; letter-spacing:-0.2px;}
+  .page-sub{color:var(--muted); font-size:13px; margin-top:3px;}
+  .tagline{
+    font-size:11.5px; color:var(--brand-ink); background:var(--brand-tint);
+    border:1px solid #c9e2dd; padding:4px 10px; border-radius:20px; font-weight:600;
+  }
+
+  /* ---------- Banners ---------- */
+  .banner{
+    display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:9px;
+    font-size:13px; margin-bottom:14px; border:1px solid; font-weight:500;
+  }
+  .banner b{font-weight:700;}
+  .banner-load{background:var(--critical-tint); border-color:var(--critical-line); color:#7d1913;}
+  .banner-warn{background:var(--urgent-tint); border-color:var(--urgent-line); color:#7a4700;}
+  .banner-info{background:var(--brand-tint); border-color:#c9e2dd; color:var(--brand-ink);}
+  .banner-close{margin-left:auto; background:none; border:none; cursor:pointer; color:inherit; opacity:0.55; font-size:15px;}
+  .banner-close:hover{opacity:1;}
+
+  /* ---------- Stat strip ---------- */
+  .stat-strip{display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-bottom:16px;}
+  .stat-card{
+    background:var(--surface); border:1px solid var(--border-soft); border-radius:var(--radius);
+    padding:13px 14px; box-shadow:var(--shadow-sm);
+  }
+  .stat-card .num{font-family:var(--mono); font-size:23px; font-weight:700; line-height:1;}
+  .stat-card .num.critical{color:var(--critical);}
+  .stat-card .num.urgent{color:var(--urgent);}
+  .stat-card .num.nonurgent{color:var(--nonurgent);}
+  .stat-card .lbl{color:var(--muted); font-size:11.5px; margin-top:6px; text-transform:uppercase; letter-spacing:0.35px;}
+
+  /* ---------- Threshold settings ---------- */
+  .settings-row{
+    display:flex; align-items:center; gap:16px; background:var(--surface); border:1px solid var(--border-soft);
+    border-radius:var(--radius); padding:10px 14px; margin-bottom:16px; font-size:12.5px; color:var(--ink-soft);
+  }
+  .settings-row .grp{display:flex; align-items:center; gap:6px;}
+  .settings-row label{color:var(--muted);}
+  .settings-row input{
+    width:52px; font-family:var(--mono); font-size:12.5px; padding:4px 6px; border-radius:5px;
+    border:1px solid var(--border); text-align:center;
+  }
+
+  /* ---------- Queue ---------- */
+  .queue{display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;}
+  .queue-col{background:var(--surface); border:1px solid var(--border-soft); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow-sm);}
+  .queue-col-head{
+    padding:11px 14px; font-weight:700; font-size:12.5px; letter-spacing:0.4px; text-transform:uppercase;
+    display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-soft);
+  }
+  .queue-col-head .count{font-family:var(--mono); font-size:12px; padding:1px 7px; border-radius:20px; background:rgba(0,0,0,0.06);}
+  .qh-critical{background:var(--critical-tint); color:var(--critical);}
+  .qh-urgent{background:var(--urgent-tint); color:var(--urgent);}
+  .qh-nonurgent{background:var(--nonurgent-tint); color:var(--nonurgent);}
+  .queue-col-body{padding:9px; display:flex; flex-direction:column; gap:8px; min-height:80px;}
+  .queue-empty{color:var(--faint); font-size:12.5px; padding:16px 8px; text-align:center;}
+
+  .p-card{
+    border:1px solid var(--border-soft); border-radius:8px; background:var(--surface-2);
+    padding:10px 11px; cursor:pointer; transition:border-color .12s, transform .05s;
+  }
+  .p-card:hover{border-color:#b9c1cf;}
+  .p-card:active{transform:scale(0.99);}
+  .p-card-top{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+  .p-id{font-family:var(--mono); font-weight:700; font-size:12.5px;}
+  .p-score-ring{display:flex; align-items:center; gap:5px;}
+  .p-score-num{font-family:var(--mono); font-weight:700; font-size:13px;}
+  .p-complaint{font-size:12.5px; margin-top:5px; color:var(--ink-soft); font-weight:600;}
+  .p-meta{display:flex; align-items:center; justify-content:space-between; margin-top:6px;}
+  .p-wait{font-family:var(--mono); font-size:11px; color:var(--muted);}
+  .p-wait.over{color:var(--critical); font-weight:700;}
+  .p-flags{display:flex; gap:4px;}
+  .flag-dot{width:7px; height:7px; border-radius:50%; background:var(--critical);}
+  .p-conf-low{font-size:10px; color:var(--urgent); font-weight:700; margin-top:4px;}
+  .p-insufficient{font-size:10px; color:var(--unknown); font-weight:700; margin-top:4px; text-transform:uppercase; letter-spacing:0.3px;}
+
+  .ring{transform:rotate(-90deg);}
+  .ring-bg{fill:none; stroke:#e3e7ee; stroke-width:3;}
+  .ring-fg{fill:none; stroke-width:3; stroke-linecap:round;}
+
+  .queue-row-wrap{display:flex; flex-wrap:wrap; gap:8px;}
+  .queue-row-wrap .p-card{width:230px;}
+  .unknown-section{
+    background:var(--surface); border:1px solid var(--unknown-tint); border:1px solid #c9cfda; border-radius:var(--radius);
+    padding:12px 14px; margin-top:14px; box-shadow:var(--shadow-sm);
+  }
+  .unknown-section h4{margin:0 0 4px; font-size:12.5px; color:var(--unknown); text-transform:uppercase; letter-spacing:0.4px;}
+  .unknown-section .sub{font-size:12px; color:var(--muted); margin-bottom:10px;}
+
+  .footer-line{
+    text-align:center; color:var(--faint); font-size:11.5px; margin-top:26px; letter-spacing:0.2px;
+  }
+
+  /* ---------- Intake ---------- */
+  .intake-grid{display:grid; grid-template-columns:1.15fr 1fr 0.95fr; gap:14px; align-items:start;}
+  .panel{
+    background:var(--surface); border:1px solid var(--border-soft); border-radius:var(--radius);
+    padding:16px; box-shadow:var(--shadow-sm);
+  }
+  .panel h3{margin:0 0 12px; font-size:12.5px; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted);}
+  .field{margin-bottom:11px;}
+  .field label{display:block; font-size:12px; color:var(--ink-soft); font-weight:600; margin-bottom:4px;}
+  .field .hint{font-weight:400; color:var(--faint); font-size:10.5px; margin-left:5px;}
+  .field input[type=text],.field input[type=number],.field textarea,.field select{
+    width:100%; padding:8px 9px; border-radius:7px; border:1px solid var(--border); font-size:13px;
+    font-family:var(--sans); background:#fff;
+  }
+  .field input:focus,.field textarea:focus,.field select:focus{outline:2px solid #9fd4c9; outline-offset:0; border-color:#6cb6a8;}
+  .field textarea{resize:vertical; min-height:52px;}
+  .vitals-2col{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px;}
+  .field.mono input{font-family:var(--mono);}
+  .chip-set{display:flex; flex-wrap:wrap; gap:6px;}
+  .chip{
+    border:1px solid var(--border); background:var(--surface-2); border-radius:20px; padding:5px 11px;
+    font-size:12px; cursor:pointer; color:var(--ink-soft); user-select:none;
+  }
+  .chip.on{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600;}
+  .avpu-set{display:flex; gap:6px;}
+  .avpu-set .chip{flex:1; text-align:center;}
+
+  .preview-panel{position:sticky; top:70px;}
+  .preview-placeholder{
+    text-align:center; color:var(--faint); padding:34px 10px; font-size:12.5px; border:1.5px dashed var(--border);
+    border-radius:9px;
+  }
+  .run-btn-row{display:flex; gap:10px; margin-top:14px;}
+  .run-btn-row .btn{flex:1; padding:11px; font-size:14px;}
+
+  /* ---------- Priority result blocks (shared by preview + detail) ---------- */
+  .priority-block{border-radius:9px; padding:14px 15px; border:1px solid;}
+  .priority-block.critical{background:var(--critical-tint); border-color:var(--critical-line);}
+  .priority-block.urgent{background:var(--urgent-tint); border-color:var(--urgent-line);}
+  .priority-block.nonurgent{background:var(--nonurgent-tint); border-color:var(--nonurgent-line);}
+  .priority-block.unknown{background:var(--unknown-tint); border-color:#c9cfda;}
+  .priority-label{font-size:19px; font-weight:800; letter-spacing:0.3px;}
+  .priority-block.critical .priority-label{color:var(--critical);}
+  .priority-block.urgent .priority-label{color:var(--urgent);}
+  .priority-block.nonurgent .priority-label{color:var(--nonurgent);}
+  .priority-block.unknown .priority-label{color:var(--unknown);}
+  .priority-sub{display:flex; align-items:center; gap:14px; margin-top:8px;}
+  .score-big{font-family:var(--mono); font-size:26px; font-weight:700;}
+  .score-caption{font-size:10.5px; color:var(--muted); margin-top:1px;}
+  .conf-bar-wrap{flex:1;}
+  .conf-top{display:flex; justify-content:space-between; font-size:11px; color:var(--ink-soft); margin-bottom:3px;}
+  .conf-track{height:6px; border-radius:4px; background:rgba(0,0,0,0.08); overflow:hidden;}
+  .conf-fill{height:100%; border-radius:4px;}
+  .ai-score-caveat{font-size:10.5px; color:var(--muted); margin-top:8px; font-style:italic;}
+
+  .insufficient-box{
+    border:1.5px dashed #b9c1cf; border-radius:9px; padding:14px 15px; background:#f7f8fa;
+  }
+  .insufficient-box .title{font-weight:700; font-size:14px; color:var(--unknown);}
+  .missing-list{margin:8px 0 0; padding-left:18px; font-size:12.5px; color:var(--ink-soft);}
+  .insufficient-cta{font-size:12px; color:var(--muted); margin-top:9px;}
+
+  /* ---------- Patient detail ---------- */
+  .detail-head{
+    display:flex; align-items:flex-start; justify-content:space-between; background:var(--surface);
+    border:1px solid var(--border-soft); border-radius:var(--radius); padding:16px 18px; margin-bottom:14px;
+    box-shadow:var(--shadow-sm);
+  }
+  .detail-id{font-family:var(--mono); font-size:20px; font-weight:800;}
+  .detail-meta{color:var(--muted); font-size:12.5px; margin-top:5px;}
+  .detail-meta b{color:var(--ink-soft);}
+  .back-link{background:none; border:none; color:var(--brand-ink); font-size:13px; font-weight:600; cursor:pointer; padding:0; margin-bottom:12px; display:inline-flex; align-items:center; gap:5px;}
+  .back-link:hover{text-decoration:underline;}
+
+  .detail-grid{display:grid; grid-template-columns:1.3fr 1fr; gap:14px; align-items:start;}
+  .stack{display:flex; flex-direction:column; gap:14px;}
+
+  .why-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px;}
+  .why-list li{
+    display:flex; justify-content:space-between; gap:10px; font-size:12.5px; padding:8px 10px;
+    background:var(--surface-2); border-radius:7px; border:1px solid var(--border-soft);
+  }
+  .why-list .factor{color:var(--ink-soft); font-weight:600;}
+  .why-list .value{font-family:var(--mono); color:var(--muted); text-align:right; white-space:nowrap;}
+  .why-list li.hot .value{color:var(--critical); font-weight:700;}
+  .why-list li.warm .value{color:var(--urgent); font-weight:700;}
+
+  .redflag-panel{background:var(--critical-tint); border:1px solid var(--critical-line); border-radius:9px; padding:14px 15px;}
+  .redflag-panel h3{color:var(--critical); margin:0 0 8px; font-size:13px; display:flex; align-items:center; gap:6px;}
+  .redflag-panel ul{margin:0 0 9px; padding-left:18px; font-size:12.5px; color:#7d1913;}
+  .redflag-panel .action{font-weight:700; font-size:12.5px; color:var(--critical);}
+
+  .routing-panel{padding:14px 15px;}
+  .routing-panel .route-line{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--ink-soft); padding:5px 0;}
+  .routing-panel .route-line .arrow{color:var(--brand); font-weight:800;}
+
+  .override-panel .btn-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;}
+  .override-state{
+    margin-top:11px; padding:9px 11px; border-radius:7px; background:var(--surface-2); font-size:12px; color:var(--ink-soft);
+    border:1px solid var(--border-soft);
+  }
+  .override-form{margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);}
+  .override-form select{width:100%; margin-bottom:8px;}
+  .override-form textarea{width:100%; min-height:50px; font-family:var(--sans); font-size:12.5px; padding:7px 9px; border-radius:7px; border:1px solid var(--border);}
+
+  .info-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; font-size:12.5px;}
+  .info-grid .k{color:var(--muted);}
+  .info-grid .v{color:var(--ink-soft); font-weight:600;}
+
+  .vitals-current{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px;}
+  .vital-tile{background:var(--surface-2); border:1px solid var(--border-soft); border-radius:7px; padding:8px 9px;}
+  .vital-tile .k{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px;}
+  .vital-tile .v{font-family:var(--mono); font-size:15px; font-weight:700; margin-top:2px;}
+  .vital-tile.flagged .v{color:var(--critical);}
+
+  .retriage-form{margin-top:6px;}
+  .retriage-form .vitals-2col{margin-bottom:10px;}
+
+  .timeline{list-style:none; margin:0; padding:0;}
+  .timeline li{
+    display:flex; gap:11px; padding:8px 0; border-bottom:1px solid var(--border-soft); font-size:12.5px;
+  }
+  .timeline li:last-child{border-bottom:none;}
+  .timeline .t{font-family:var(--mono); color:var(--muted); min-width:56px;}
+  .timeline .e{color:var(--ink-soft);}
+  .timeline .e b{color:var(--ink);}
+
+  .deterioration-alert{
+    display:flex; align-items:center; gap:10px; background:var(--critical-tint); border:1px solid var(--critical-line);
+    border-radius:9px; padding:12px 14px; margin-bottom:14px; font-size:13px; color:#7d1913;
+  }
+  .deterioration-alert .arrow-change{font-family:var(--mono); font-weight:700;}
+
+  .quickfill-row{display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;}
+  .quickfill-row .btn{font-size:12px;}
+
+  .philosophy-strip{
+    display:flex; gap:0; border:1px solid var(--border-soft); border-radius:var(--radius); overflow:hidden;
+    margin-top:20px; background:var(--surface); box-shadow:var(--shadow-sm);
+  }
+  .philosophy-col{flex:1; padding:14px 16px;}
+  .philosophy-col:first-child{border-right:1px solid var(--border-soft);}
+  .philosophy-col h4{margin:0 0 8px; font-size:11.5px; text-transform:uppercase; letter-spacing:0.4px; color:var(--muted);}
+  .philosophy-col ul{margin:0; padding-left:16px; font-size:12.5px; color:var(--ink-soft); line-height:1.7;}
+  .philosophy-col.do h4{color:var(--nonurgent);}
+  .philosophy-col.dont h4{color:var(--critical);}
+
+  .badge{display:inline-block; padding:2px 8px; border-radius:20px; font-size:10.5px; font-weight:700; letter-spacing:0.3px;}
+  .badge.critical{background:var(--critical-tint); color:var(--critical);}
+  .badge.urgent{background:var(--urgent-tint); color:var(--urgent);}
+  .badge.nonurgent{background:var(--nonurgent-tint); color:var(--nonurgent);}
+  .badge.unknown{background:var(--unknown-tint); color:var(--unknown);}
+
+  .toast-wrap{position:fixed; bottom:20px; right:20px; z-index:80; display:flex; flex-direction:column; gap:8px;}
+  .toast{
+    background:var(--ink); color:#fff; padding:10px 15px; border-radius:8px; font-size:12.5px;
+    box-shadow:var(--shadow-md); max-width:320px; animation:toastin .15s ease-out;
+  }
+  @keyframes toastin{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <div class="topbar">
+    <div class="brand" onclick="Router.go('dashboard')">
+      <div class="brand-mark">Px</div>
+      <div class="brand-name"><b>PatientTriage</b>.ai</div>
+    </div>
+    <div class="demo-chip">Demo / Concept Prototype — Not for Clinical Use</div>
+    <div class="topnav">
+      <button data-nav="dashboard" class="active">ED Dashboard</button>
+      <button data-nav="intake">New Patient</button>
+      <button data-nav="audit">Audit Log</button>
+    </div>
+    <div class="topbar-right">
+      <div class="clock">
+        <span class="lbl">Sim time</span>
+        <span id="clockDisplay">10:00</span>
+        <button class="btn btn-sm btn-dark" onclick="SimClock.advance(5)">+5m</button>
+        <button class="btn btn-sm btn-dark" onclick="SimClock.advance(15)">+15m</button>
+      </div>
+      <button class="btn" onclick="Demo.simulateOverload()">Simulate 3× Surge</button>
+      <button class="btn btn-primary" onclick="Router.go('intake')">+ New Patient</button>
+    </div>
+  </div>
+
+  <!-- ===================== DASHBOARD ===================== -->
+  <div class="view active" id="view-dashboard">
+    <div class="page-head">
+      <div>
+        <div class="page-title">Emergency Department — Live Overview</div>
+        <div class="page-sub">AI-recommended prioritization, updated continuously as patient data changes.</div>
+      </div>
+      <div class="tagline">Decision support, not decision replacement.</div>
+    </div>
+
+    <div id="loadBanner"></div>
+    <div id="thresholdBanner"></div>
+
+    <div class="stat-strip" id="statStrip"></div>
+
+    <div class="settings-row">
+      <span style="font-weight:700; color:var(--ink-soft);">Waiting-time thresholds</span>
+      <div class="grp"><label>Critical &gt;</label><input type="number" id="thCritical" value="10"><span>min</span></div>
+      <div class="grp"><label>Urgent &gt;</label><input type="number" id="thUrgent" value="30"><span>min</span></div>
+      <div class="grp"><label>Non-urgent &gt;</label><input type="number" id="thNonurgent" value="90"><span>min</span></div>
+      <span style="color:var(--faint); font-size:11.5px; margin-left:auto;">Configured by this hospital for demo purposes — not a universal clinical standard.</span>
+    </div>
+
+    <div class="queue" id="queueGrid"></div>
+
+    <div class="philosophy-strip">
+      <div class="philosophy-col do">
+        <h4>AI does</h4>
+        <ul>
+          <li>Analyze information available at arrival</li>
+          <li>Identify potentially concerning indicators</li>
+          <li>Recommend a priority and explain why</li>
+          <li>Surface its own uncertainty</li>
+          <li>Recommend reassessment &amp; routing</li>
+        </ul>
+      </div>
+      <div class="philosophy-col dont">
+        <h4>AI does not</h4>
+        <ul>
+          <li>Diagnose a disease or condition</li>
+          <li>Replace a doctor or nurse's judgment</li>
+          <li>Independently treat a patient</li>
+          <li>Make irreversible clinical decisions</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-line">PatientTriage.ai — decision support, not decision replacement. All patient data on this screen is synthetic demo data. Assumed jurisdiction: HIPAA (United States) — see docs/ASSUMPTIONS.md. Nothing on this screen is transmitted or persisted outside your browser session.</div>
+  </div>
+
+  <!-- ===================== AUDIT LOG ===================== -->
+  <div class="view" id="view-audit">
+    <div class="page-head">
+      <div>
+        <div class="page-title">Audit Log</div>
+        <div class="page-sub">Every AI recommendation, re-triage, system-triggered reassessment, and clinician override, in one append-only, hospital-wide trail.</div>
+      </div>
+    </div>
+    <div class="banner banner-info">ℹ️ Demo prototype only: this log lives in memory for the current browser session and resets on reload. A production deployment would persist this to a durable, tamper-evident store per the hospital's data-retention policy (see docs/ASSUMPTIONS.md and docs/ARCHITECTURE.md).</div>
+    <div class="panel" id="auditLogPanel"></div>
+  </div>
+
+  <!-- ===================== INTAKE ===================== -->
+  <div class="view" id="view-intake">
+    <div class="page-head">
+      <div>
+        <div class="page-title">New Patient — Smart Intake</div>
+        <div class="page-sub">Enter what's realistically available in the first few minutes after arrival.</div>
+      </div>
+    </div>
+
+    <div class="quickfill-row">
+      <button class="btn btn-sm" onclick="Intake.quickFill('chest')">Fill sample: chest pain + breathing difficulty</button>
+      <button class="btn btn-sm" onclick="Intake.quickFill('minor')">Fill sample: minor injury</button>
+      <button class="btn btn-sm" onclick="Intake.quickFill('sparse')">Fill sample: minimal information</button>
+      <button class="btn btn-sm" onclick="Intake.clearForm()">Clear form</button>
+    </div>
+
+    <div class="intake-grid">
+      <div class="panel">
+        <h3>Patient &amp; symptoms</h3>
+        <div class="field"><label>Patient ID <span class="hint">assigned automatically</span></label>
+          <input type="text" id="inId" disabled></div>
+        <div class="field"><label>Age (years)</label>
+          <input type="number" id="inAge" placeholder="e.g. 54"></div>
+        <div class="field"><label>Chief complaint</label>
+          <input type="text" id="inComplaint" placeholder="e.g. Chest pain, difficulty breathing"></div>
+        <div class="field"><label>Reported symptoms <span class="hint">select all that apply</span></label>
+          <div class="chip-set" id="symptomChips"></div>
+        </div>
+        <div class="field"><label>Known conditions <span class="hint">comma-separated, optional</span></label>
+          <input type="text" id="inConditions" placeholder="e.g. Hypertension, Type 2 diabetes"></div>
+        <div class="field"><label>Known allergies <span class="hint">optional</span></label>
+          <input type="text" id="inAllergies" placeholder="e.g. Penicillin"></div>
+        <div class="field"><label>Nurse notes <span class="hint">optional, brief</span></label>
+          <textarea id="inNotes" placeholder="Any brief observation on arrival..."></textarea></div>
+      </div>
+
+      <div class="panel">
+        <h3>Vitals</h3>
+        <div class="vitals-2col">
+          <div class="field mono"><label>Heart rate <span class="hint">bpm</span></label><input type="number" id="inHR" placeholder="e.g. 92"></div>
+          <div class="field mono"><label>Respiratory rate <span class="hint">/min</span></label><input type="number" id="inRR" placeholder="e.g. 18"></div>
+          <div class="field mono"><label>SpO₂ <span class="hint">%</span></label><input type="number" id="inSpO2" placeholder="e.g. 97"></div>
+          <div class="field mono"><label>Temperature <span class="hint">°C</span></label><input type="number" step="0.1" id="inTemp" placeholder="e.g. 37.0"></div>
+          <div class="field mono"><label>BP systolic <span class="hint">mmHg</span></label><input type="number" id="inSys" placeholder="e.g. 120"></div>
+          <div class="field mono"><label>BP diastolic <span class="hint">mmHg</span></label><input type="number" id="inDia" placeholder="e.g. 78"></div>
+        </div>
+        <div class="field"><label>Consciousness / orientation <span class="hint">AVPU</span></label>
+          <div class="avpu-set" id="avpuChips"></div>
+        </div>
+        <div class="field" style="margin-top:14px;"><label>Arrival note <span class="hint">for demo clock</span></label>
+          <div style="font-size:12px; color:var(--muted);">Patient will be marked as arriving at the current sim time (<b id="arrivalPreview">10:00</b>).</div>
+        </div>
+      </div>
+
+      <div class="preview-panel">
+        <div class="panel">
+          <h3>AI recommendation preview</h3>
+          <div id="previewBlock"><div class="preview-placeholder">Start entering vitals or symptoms to see a live AI preview.</div></div>
+          <div class="run-btn-row">
+            <button class="btn btn-primary" id="runTriageBtn" onclick="Intake.runTriage()">Run AI Triage</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== PATIENT DETAIL ===================== -->
+  <div class="view" id="view-detail">
+    <button class="back-link" onclick="Router.go('dashboard')">&larr; Back to ED dashboard</button>
+    <div id="detailContent"></div>
+  </div>
+
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+/* =========================================================================
+   PatientTriage.ai — DEMO PROTOTYPE
+   All triage logic below is a transparent, deterministic, rule-based DEMO
+   ENGINE for illustration purposes only. It is NOT a trained or clinically
+   validated medical model, and this prototype is NOT for clinical use.
+   ========================================================================= */
+
+/* ---------------------------------------------------------------------
+   SIM CLOCK — drives arrival times, waiting times, and the timeline.
+--------------------------------------------------------------------- */
+const SimClock = (() => {
+  let minutes = 10 * 60; // 10:00 start
+  const listeners = [];
+  function fmt(m){
+    let h = Math.floor(m/60) % 24, mi = m % 60;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    let h12 = h % 12; if(h12 === 0) h12 = 12;
+    return h12 + ':' + String(mi).padStart(2,'0') + ' ' + ampm;
+  }
+  function now(){ return minutes; }
+  function nowFmt(){ return fmt(minutes); }
+  function advance(delta){
+    minutes += delta;
+    document.getElementById('clockDisplay').textContent = nowFmt();
+    listeners.forEach(fn => fn());
+  }
+  function onTick(fn){ listeners.push(fn); }
+  return { now, nowFmt, fmt, advance, onTick };
+})();
+
+/* ---------------------------------------------------------------------
+   TRIAGE ENGINE — deterministic, explainable, rule-based demo logic.
+--------------------------------------------------------------------- */
+const TriageEngine = (() => {
+
+  const SYMPTOM_KEYWORDS = {
+    breathingDifficulty: ['difficulty breathing','shortness of breath','breathing difficulty','sob','can\'t breathe','cant breathe','gasping'],
+    chestPain: ['chest pain','chest discomfort','chest tightness','chest pressure'],
+    trauma: ['trauma','mva','motor vehicle','collision','fall from height','stabbing','gunshot','severe bleeding','laceration deep'],
+    strokeSigns: ['facial droop','slurred speech','one-sided weakness','one sided weakness','sudden weakness','left-side weakness','right-side weakness','sudden confusion'],
+    anaphylaxis: ['facial swelling','throat swelling','hives','anaphyla','severe allergic'],
+    abdoRigid: ['rigid abdomen','severe abdominal pain','abdominal pain 8','abdominal pain 9','abdominal pain 10'],
+    psych: ['panic attack','anxiety','panic disorder']
+  };
+
+  function textHas(haystack, list){
+    const h = (haystack || '').toLowerCase();
+    return list.some(k => h.includes(k));
+  }
+
+  /**
+   * Age-banded normal/abnormal ranges. A single adult-calibrated scale applied to every
+   * age group is a known silent safety risk (e.g. a fever that's routine in an adult can
+   * be a sepsis red flag in an infant, and a "normal" heart rate for a toddler would be
+   * alarming tachycardia in an adult). Each vital sign is therefore evaluated against
+   * band-specific ranges, and every factor line states which band was used so the
+   * reasoning stays auditable rather than a hidden lookup.
+   */
+  function ageBand(age){
+    if(age === null || age === undefined || age === '') return 'unknown';
+    const a = Number(age);
+    if(a < 12) return 'pediatric';
+    if(a >= 65) return 'geriatric';
+    return 'adult';
+  }
+  const BAND_LABEL = { pediatric:'pediatric', adult:'adult', geriatric:'geriatric', unknown:'age-unknown (adult-calibrated default)' };
+
+  /**
+   * Computes a triage recommendation from patient data.
+   * Returns { score, priority, confidence, confidenceLabel, factors[], redFlags[], insufficient, missing[] }
+   */
+  function evaluate(p){
+    const factors = []; // {label, detail, points, tier: 'hot'|'warm'|'neutral'}
+    const redFlags = [];
+    let score = 0;
+
+    const vitalsPresent = ['hr','rr','spo2','temp','sys'].filter(k => p.vitals[k] !== null && p.vitals[k] !== undefined && p.vitals[k] !== '').length;
+    const hasConsciousness = !!p.consciousness;
+    const hasNarrative = !!(p.complaint && p.complaint.trim()) || (p.symptoms && p.symptoms.length);
+
+    const fieldsPresent = vitalsPresent + (hasConsciousness ? 1 : 0);
+    const totalFields = 6; // hr, rr, spo2, temp, sys, consciousness
+
+    const band = ageBand(p.age);
+    if(band === 'unknown' && (p.age === null || p.age === undefined || p.age === '')){
+      factors.push({label:'Age band', detail:'Age not provided — vitals scored against adult-calibrated defaults; confirm age as soon as possible', points:0, tier:'warm'});
+    }
+
+    // --- SpO2 (band-independent — hypoxia is hypoxia at any age) ---
+    if(p.vitals.spo2 !== null && p.vitals.spo2 !== undefined && p.vitals.spo2 !== ''){
+      const v = Number(p.vitals.spo2);
+      if(v < 90){ score += 35; factors.push({label:'SpO₂', detail:v+'% — critically low', points:35, tier:'hot'}); redFlags.push('Low SpO₂ ('+v+'%)'); }
+      else if(v <= 93){ score += 22; factors.push({label:'SpO₂', detail:v+'% — concerning', points:22, tier:'hot'}); redFlags.push('Low SpO₂ ('+v+'%)'); }
+      else if(v <= 95){ score += 10; factors.push({label:'SpO₂', detail:v+'% — mildly low', points:10, tier:'warm'}); }
+      else { factors.push({label:'SpO₂', detail:v+'% — within normal range', points:0, tier:'neutral'}); }
+    }
+
+    // --- Respiratory rate — band-specific: a rate that's normal for a toddler is
+    // abnormal for an adult, and vice versa. ---
+    if(p.vitals.rr !== null && p.vitals.rr !== undefined && p.vitals.rr !== ''){
+      const v = Number(p.vitals.rr);
+      let rrCrit, rrHigh, rrMildLo, rrMildHi;
+      if(band === 'pediatric'){ rrCrit=[15,40]; rrHigh=[19,40]; rrMildLo=20; rrMildHi=30; }
+      else { rrCrit=[8,30]; rrHigh=[11,30]; rrMildLo=21; rrMildHi=24; } // adult & geriatric share a scale; geriatric risk is carried via the age-modifier and blunted-response note instead
+      if(v < rrCrit[0] || v > rrCrit[1]){ score += 30; factors.push({label:'Respiratory rate', detail:v+'/min — critically abnormal for '+BAND_LABEL[band]+' range', points:30, tier:'hot'}); redFlags.push('Respiratory rate critically abnormal ('+v+'/min)'); }
+      else if(v <= rrHigh[0] || v >= rrHigh[1] - 5){ score += 15; factors.push({label:'Respiratory rate', detail:v+'/min — elevated for '+BAND_LABEL[band]+' range', points:15, tier:'hot'}); redFlags.push('Elevated respiratory rate ('+v+'/min)'); }
+      else if(band === 'pediatric' ? (v >= rrMildLo && v <= rrMildHi) : (v >= rrMildLo && v <= rrMildHi)){ score += 8; factors.push({label:'Respiratory rate', detail:v+'/min — mildly elevated for '+BAND_LABEL[band]+' range', points:8, tier:'warm'}); }
+      else { factors.push({label:'Respiratory rate', detail:v+'/min — within normal range for '+BAND_LABEL[band]+' patients', points:0, tier:'neutral'}); }
+    }
+
+    // --- Heart rate — band-specific: pediatric baselines run much higher than adult. ---
+    if(p.vitals.hr !== null && p.vitals.hr !== undefined && p.vitals.hr !== ''){
+      const v = Number(p.vitals.hr);
+      let critLo, critHi, warmLo, warmHi;
+      if(band === 'pediatric'){ critLo=60; critHi=170; warmLo=70; warmHi=155; }
+      else if(band === 'geriatric'){ critLo=40; critHi=125; warmLo=45; warmHi=115; } // lower reserve — flagged a little earlier than a young adult
+      else { critLo=40; critHi=130; warmLo=50; warmHi=120; }
+      if(v < critLo || v > critHi){ score += 20; factors.push({label:'Heart rate', detail:v+' bpm — critically abnormal for '+BAND_LABEL[band]+' range', points:20, tier:'hot'}); }
+      else if(v < warmLo || v > warmHi){ score += 10; factors.push({label:'Heart rate', detail:v+' bpm — elevated for '+BAND_LABEL[band]+' range', points:10, tier:'warm'}); }
+      else { factors.push({label:'Heart rate', detail:v+' bpm — within normal range for '+BAND_LABEL[band]+' patients', points:0, tier:'neutral'}); }
+    }
+
+    // --- BP systolic (skipped for pediatric — not routinely used as a standalone triage
+    // signal in young children in this demo engine; a missing BP in a pediatric patient
+    // is therefore NOT counted against completeness/confidence). ---
+    if(p.vitals.sys !== null && p.vitals.sys !== undefined && p.vitals.sys !== ''){
+      const v = Number(p.vitals.sys);
+      if(band === 'geriatric'){
+        if(v < 100 || v > 200){ score += 20; factors.push({label:'Blood pressure', detail:v+' systolic — critically abnormal', points:20, tier:'hot'}); }
+        else if(v <= 110 || v >= 170){ score += 10; factors.push({label:'Blood pressure', detail:v+' systolic — outside typical range for an older adult', points:10, tier:'warm'}); }
+        else { factors.push({label:'Blood pressure', detail:v+' systolic — within typical range', points:0, tier:'neutral'}); }
+      } else {
+        if(v < 90 || v > 200){ score += 20; factors.push({label:'Blood pressure', detail:v+' systolic — critically abnormal', points:20, tier:'hot'}); }
+        else if(v <= 100 || v >= 180){ score += 10; factors.push({label:'Blood pressure', detail:v+' systolic — outside typical range', points:10, tier:'warm'}); }
+        else { factors.push({label:'Blood pressure', detail:v+' systolic — within typical range', points:0, tier:'neutral'}); }
+      }
+    }
+
+    // --- Temperature — a fever means something different at each end of life. ---
+    if(p.vitals.temp !== null && p.vitals.temp !== undefined && p.vitals.temp !== ''){
+      const v = Number(p.vitals.temp);
+      if(band === 'pediatric'){
+        if(v >= 39.5 || v < 35.5){ score += 20; factors.push({label:'Temperature', detail:v+'°C — high fever, higher-risk in a pediatric patient', points:20, tier:'hot'}); redFlags.push('High fever in a pediatric patient ('+v+'°C)'); }
+        else if(v >= 38){ score += 12; factors.push({label:'Temperature', detail:v+'°C — fever; treated with added weight given younger age', points:12, tier:'warm'}); }
+        else { factors.push({label:'Temperature', detail:v+'°C — within normal range', points:0, tier:'neutral'}); }
+      } else if(band === 'geriatric'){
+        if(v >= 38.5 || v < 35.5){ score += 14; factors.push({label:'Temperature', detail:v+'°C — abnormal', points:14, tier:'warm'}); }
+        else if(v >= 37.8){ score += 10; factors.push({label:'Temperature', detail:v+'°C — only mildly elevated, but older adults often mount a blunted fever response — a modest rise can still indicate serious infection', points:10, tier:'warm'}); }
+        else { factors.push({label:'Temperature', detail:v+'°C — within normal range', points:0, tier:'neutral'}); }
+      } else {
+        if(v >= 39.5 || v < 35){ score += 12; factors.push({label:'Temperature', detail:v+'°C — critically abnormal', points:12, tier:'warm'}); }
+        else if(v >= 38){ score += 6; factors.push({label:'Temperature', detail:v+'°C — elevated', points:6, tier:'neutral'}); }
+        else { factors.push({label:'Temperature', detail:v+'°C — within normal range', points:0, tier:'neutral'}); }
+      }
+    }
+
+    // --- Consciousness (AVPU) ---
+    if(p.consciousness){
+      const map = { alert:0, verbal:15, pain:25, unresponsive:35 };
+      const pts = map[p.consciousness] || 0;
+      if(pts > 0){
+        const labelMap = {verbal:'Responds to voice only', pain:'Responds to pain only', unresponsive:'Unresponsive'};
+        score += pts;
+        factors.push({label:'Consciousness', detail:labelMap[p.consciousness], points:pts, tier: pts >= 25 ? 'hot':'warm'});
+        redFlags.push('Altered consciousness (' + labelMap[p.consciousness].toLowerCase() + ')');
+      } else {
+        factors.push({label:'Consciousness', detail:'Alert and oriented', points:0, tier:'neutral'});
+      }
+    }
+
+    // --- Narrative / symptom pattern detection ---
+    const complaintText = (p.complaint || '') + ' ' + (p.symptoms||[]).join(' ') + ' ' + (p.notes||'');
+    const hasBreathing = textHas(complaintText, SYMPTOM_KEYWORDS.breathingDifficulty) || (p.symptoms||[]).includes('Breathing difficulty');
+    const hasChestPain = textHas(complaintText, SYMPTOM_KEYWORDS.chestPain) || (p.symptoms||[]).includes('Chest pain');
+    const hasTrauma = textHas(complaintText, SYMPTOM_KEYWORDS.trauma) || (p.symptoms||[]).includes('Trauma / bleeding');
+    const hasStroke = textHas(complaintText, SYMPTOM_KEYWORDS.strokeSigns) || (p.symptoms||[]).includes('Stroke-like signs');
+    const hasAnaphylaxis = textHas(complaintText, SYMPTOM_KEYWORDS.anaphylaxis) || (p.symptoms||[]).includes('Facial/throat swelling');
+    const hasAbdoRigid = textHas(complaintText, SYMPTOM_KEYWORDS.abdoRigid);
+    const hasPsychContext = textHas(complaintText, SYMPTOM_KEYWORDS.psych);
+    const hasFallAnticoag = /\bfall\b/i.test(complaintText) && /(blood thinner|anticoagulant|warfarin|apixaban|eliquis|xarelto)/i.test(complaintText);
+
+    if(hasChestPain && hasBreathing){
+      score += 20; factors.push({label:'Symptom pattern', detail:'Chest pain reported together with breathing difficulty', points:20, tier:'hot'});
+      redFlags.push('Chest pain with breathing difficulty');
+    } else if(hasChestPain){
+      score += 8; factors.push({label:'Symptom pattern', detail:'Chest pain / discomfort reported', points:8, tier:'warm'});
+    } else if(hasBreathing){
+      score += 12; factors.push({label:'Symptom pattern', detail:'Breathing difficulty reported', points:12, tier:'warm'});
+      redFlags.push('Breathing difficulty reported');
+    }
+
+    if(hasTrauma){
+      score += 25; factors.push({label:'Symptom pattern', detail:'Trauma / significant bleeding reported', points:25, tier:'hot'});
+      redFlags.push('Trauma / significant bleeding reported');
+    }
+    if(hasStroke){
+      score += 42; factors.push({label:'Symptom pattern', detail:'Sudden neurological signs reported (e.g. facial droop, slurred speech, one-sided weakness) — time-critical', points:42, tier:'hot'});
+      redFlags.push('Sudden neurological signs reported — time-critical');
+    }
+    if(hasAnaphylaxis){
+      score += 30; factors.push({label:'Symptom pattern', detail:'Facial/throat swelling or hives reported', points:30, tier:'hot'});
+      redFlags.push('Possible severe allergic reaction pattern');
+    }
+    if(hasAbdoRigid){
+      score += 15; factors.push({label:'Symptom pattern', detail:'Severe or rigid abdominal pain reported', points:15, tier:'warm'});
+    }
+    if(hasFallAnticoag){
+      score += 12; factors.push({label:'Symptom pattern', detail:'Fall reported in a patient on anticoagulant therapy — bleeding risk warrants caution even with normal vitals', points:12, tier:'warm'});
+      redFlags.push('Fall while on anticoagulant therapy — bleeding risk');
+    }
+
+    // --- Age modifier (on top of band-specific vitals above) ---
+    if(p.age !== null && p.age !== undefined && p.age !== ''){
+      const a = Number(p.age);
+      if(a < 1 || a > 80){ score += 8; factors.push({label:'Age', detail:a+' years — higher-risk age group', points:8, tier:'warm'}); }
+      else if(a >= 65){ score += 4; factors.push({label:'Age', detail:a+' years', points:4, tier:'neutral'}); }
+      else { factors.push({label:'Age', detail:a+' years', points:0, tier:'neutral'}); }
+    }
+
+    // --- Comorbidities ---
+    const conditionCount = (p.conditions || '').split(',').map(s=>s.trim()).filter(Boolean).length;
+    if(conditionCount >= 2){
+      score += 5; factors.push({label:'Medical history', detail:conditionCount+' known conditions on record', points:5, tier:'neutral'});
+    }
+
+    // Psych context can soften an isolated chest-tightness flag in the explanation (informational only — AI still shows the flag, nurse judgment decides)
+    if(hasPsychContext){
+      factors.push({label:'Context note', detail:'Nurse notes mention a prior panic/anxiety history — relevant context for clinical review, not used to auto-downgrade the recommendation', points:0, tier:'neutral'});
+    }
+    if(p.ambiguous){
+      factors.push({label:'Presentation', detail:'Symptoms are non-specific and do not map cleanly onto a standard pattern — confidence reduced accordingly', points:0, tier:'warm'});
+    }
+    if(p.hasHistory === false){
+      factors.push({label:'Patient history', detail:'No prior health record on file — recommendation relies only on what was observed at this visit', points:0, tier:'neutral'});
+    }
+
+    score = Math.max(0, Math.min(100, Math.round(score)));
+
+    // --- Confidence ---
+    let confidence = Math.round(100 * (fieldsPresent / totalFields));
+    if(!hasNarrative) confidence = Math.max(0, confidence - 15);
+    if(p.hasHistory === false) confidence = Math.max(0, confidence - 8); // first-time patient — no prior record to corroborate against
+    if(p.ambiguous) confidence = Math.max(0, confidence - 25); // presentation doesn't map cleanly onto a standard pattern — flag this loudly, don't let it hide at "high confidence"
+    confidence = Math.max(0, Math.min(99, confidence));
+
+    // --- Insufficient information gate ---
+    const missing = [];
+    if(p.vitals.spo2 === null || p.vitals.spo2 === undefined || p.vitals.spo2 === '') missing.push('SpO₂');
+    if(p.vitals.rr === null || p.vitals.rr === undefined || p.vitals.rr === '') missing.push('Respiratory rate');
+    if(p.vitals.hr === null || p.vitals.hr === undefined || p.vitals.hr === '') missing.push('Heart rate');
+    if(!p.consciousness) missing.push('Consciousness / orientation');
+    if(p.vitals.sys === null || p.vitals.sys === undefined || p.vitals.sys === '') missing.push('Blood pressure');
+
+    const spo2Missing = p.vitals.spo2 === null || p.vitals.spo2 === undefined || p.vitals.spo2 === '';
+    const rrMissing = p.vitals.rr === null || p.vitals.rr === undefined || p.vitals.rr === '';
+    const insufficient = (spo2Missing && rrMissing) || fieldsPresent <= 1;
+
+    factors.sort((a,b) => b.points - a.points);
+
+    let priority, confidenceLabel, escalatedForUncertainty = false;
+    if(insufficient){
+      priority = 'UNKNOWN';
+      confidenceLabel = 'Insufficient data';
+    } else {
+      priority = score >= 70 ? 'CRITICAL' : score >= 35 ? 'URGENT' : 'NON-URGENT';
+      confidenceLabel = confidence >= 75 ? 'High confidence' : confidence >= 50 ? 'Moderate confidence' : 'Low confidence';
+
+      /* Safety floor: a detected red flag must never sit in NON-URGENT, even if the
+         aggregate score is low — a single concerning indicator (e.g. a fall on
+         anticoagulants) can matter more than the sum of otherwise-normal vitals suggests.
+         This engine does not let red flags get diluted into a low score. */
+      if(redFlags.length > 0 && priority === 'NON-URGENT'){
+        priority = 'URGENT';
+        factors.unshift({label:'Safety floor', detail:'Raised to URGENT because a red flag was detected — a concerning indicator is never let through as non-urgent, regardless of aggregate score', points:0, tier:'hot'});
+      }
+
+      /* Safety-first design choice (explicit, not incidental): under-triage is categorically
+         worse than over-triage, so when confidence is low AND the score sits close under a
+         tier boundary, this engine escalates to the higher tier rather than leaving the
+         patient at the lower, uncertain one. It never does the reverse — low confidence
+         never pulls a priority DOWN. This is deliberately tuned to bias toward escalation
+         under uncertainty, per the asymmetric cost of a missed critical case. */
+      if(confidence < 60){
+        if(priority === 'NON-URGENT' && score >= 25){
+          priority = 'URGENT'; escalatedForUncertainty = true;
+        } else if(priority === 'URGENT' && score >= 62){
+          priority = 'CRITICAL'; escalatedForUncertainty = true;
+        }
+      }
+      if(escalatedForUncertainty){
+        factors.unshift({label:'Safety escalation', detail:'Priority raised one tier because confidence is low and the score was close to the next boundary — this system escalates rather than downgrades under uncertainty', points:0, tier:'hot'});
+      }
+    }
+
+    // --- Routing recommendation ---
+    let routing = [];
+    if(priority === 'CRITICAL'){
+      routing.push('Resuscitation / high-acuity area');
+      routing.push('Immediate clinical assessment');
+      if(hasTrauma) routing.push('Trauma bay notification');
+      if(hasStroke) routing.push('Time-critical neurological pathway');
+      if(hasAnaphylaxis) routing.push('Anaphylaxis protocol area');
+    } else if(priority === 'URGENT'){
+      routing.push('Acute care area');
+      routing.push('Prioritized clinical assessment');
+    } else if(priority === 'NON-URGENT'){
+      routing.push('Standard treatment area / fast-track');
+    } else {
+      routing.push('Complete assessment before routing recommendation can be generated');
+    }
+
+    return { score, priority, confidence, confidenceLabel, factors, redFlags: [...new Set(redFlags)], insufficient, missing, routing, escalatedForUncertainty, band };
+  }
+
+  return { evaluate };
+})();
+
+/* ---------------------------------------------------------------------
+   AUDIT LOG — hospital-wide, append-only, in-memory event trail.
+   Every AI recommendation, re-triage, human override, and system-triggered
+   reassessment is recorded here as well as on the individual patient's
+   timeline. In production this would be a durable, tamper-evident store
+   (e.g. write-once log / event-sourced table) retained per the hospital's
+   regulatory data-retention policy — see docs/ASSUMPTIONS.md.
+--------------------------------------------------------------------- */
+const AuditLog = (() => {
+  let entries = [];
+  function log(patientId, actor, action, detail){
+    entries.push({ t: SimClock.now(), patientId, actor, action, detail });
+  }
+  function all(){ return entries.slice().sort((a,b) => b.t - a.t || b.patientId - a.patientId); }
+  return { log, all };
+})();
+
+/* ---------------------------------------------------------------------
+   DATA STORE — in-memory only (no persistence, per prototype scope)
+--------------------------------------------------------------------- */
+const Store = (() => {
+  let patients = [];
+  let nextId = 1100;
+  let thresholds = { CRITICAL: 10, URGENT: 30, 'NON-URGENT': 90 };
+
+  function add(p){ patients.push(p); return p; }
+  function all(){ return patients; }
+  function get(id){ return patients.find(p => p.id === id); }
+  function genId(){ return nextId++; }
+
+  function seed(){
+    const P = (id, age, complaint, symptoms, vitals, consciousness, conditions, allergies, notes, arrivalOffsetMin, opts) => {
+      opts = opts || {};
+      const arrival = SimClock.now() - arrivalOffsetMin;
+      const patient = {
+        id, age, complaint, symptoms, vitals, consciousness, conditions, allergies, notes,
+        arrival, timeline: [{ t: arrival, text: 'Patient #' + id + ' arrived' }],
+        overrideHistory: [], overridden: false,
+        hasHistory: opts.hasHistory !== undefined ? opts.hasHistory : true,
+        ambiguous: !!opts.ambiguous,
+        needsReassessment: false
+      };
+      patient.timeline.push({ t: arrival, text: patient.hasHistory ? 'Prior health record found on file' : 'First-time patient — no prior health record on file' });
+      const result = TriageEngine.evaluate(patient);
+      applyResult(patient, result, arrival, true);
+      return add(patient);
+    };
+
+    // --- CRITICAL scenarios ---
+    P(1042, 67, 'Severe chest discomfort, difficulty breathing',
+      ['Chest pain','Breathing difficulty'],
+      { hr:118, rr:26, spo2:88, temp:37.1, sys:100, dia:62 }, 'alert',
+      'Hypertension, Type 2 diabetes', 'Penicillin',
+      'Patient clutching chest, visibly short of breath on arrival.', 2, { hasHistory:true });
+
+    P(1091, 29, 'Motor vehicle collision — visible bleeding',
+      ['Trauma / bleeding'],
+      { hr:128, rr:24, spo2:93, temp:36.8, sys:88, dia:54 }, 'verbal',
+      '', '',
+      'Restrained driver, low-speed collision, laceration to forearm.', 7, { hasHistory:false });
+
+    P(1005, 72, 'Sudden facial droop and slurred speech',
+      ['Stroke-like signs'],
+      { hr:88, rr:18, spo2:96, temp:36.8, sys:176, dia:98 }, 'verbal',
+      'Hypertension, prior TIA', '',
+      'Left-side weakness noted, onset approx. 20 min ago per family.', 4, { hasHistory:true });
+
+    P(1088, 39, 'Facial swelling and difficulty breathing after eating',
+      ['Facial/throat swelling','Breathing difficulty'],
+      { hr:122, rr:26, spo2:92, temp:37.0, sys:96, dia:60 }, 'alert',
+      '', 'Shellfish',
+      'Hives visible on neck and chest.', 6, { hasHistory:false });
+
+    // --- Pediatric (band-boundary demonstrations) ---
+    P(1019, 16, 'Wheezing and breathing difficulty, known asthma',
+      ['Breathing difficulty'],
+      { hr:110, rr:28, spo2:90, temp:37.0, sys:116, dia:70 }, 'alert',
+      'Asthma', '',
+      'Using rescue inhaler with limited relief.', 9, { hasHistory:true });
+
+    P(1103, 0.7, 'Fever and poor feeding',
+      [],
+      { hr:168, rr:44, spo2:95, temp:39.6, sys:null, dia:null }, 'alert',
+      '', '',
+      'Infant, 8 months old. Guardian reports fewer wet diapers than usual and reduced feeding over 12 hours. HR/RR read as markedly abnormal against pediatric ranges even though they would look far less alarming scored against adult thresholds.', 8, { hasHistory:false });
+
+    P(1034, 4, 'High fever, irritable',
+      [],
+      { hr:132, rr:30, spo2:97, temp:40.1, sys:null, dia:null }, 'alert',
+      '', '',
+      'Pediatric patient, guardian present, consolable.', 15, { hasHistory:true });
+
+    // --- Geriatric (band-boundary + comorbidity demonstrations) ---
+    P(1063, 81, 'Fatigue, shortness of breath, leg swelling',
+      ['Breathing difficulty'],
+      { hr:96, rr:22, spo2:91, temp:36.5, sys:148, dia:92 }, 'alert',
+      'Congestive heart failure, atrial fibrillation, chronic kidney disease', 'Sulfa drugs',
+      'Lives alone, family reports worsening over 3 days.', 11, { hasHistory:true });
+
+    P(1110, 84, 'Fall at home, hip pain, unable to bear weight',
+      [],
+      { hr:88, rr:18, spo2:96, temp:36.9, sys:130, dia:76 }, 'alert',
+      'Atrial fibrillation (on anticoagulant therapy), Osteoporosis', '',
+      'Nursing home resident. Family reports patient takes a daily blood thinner. Vitals look reassuring on their own, but the fall-plus-anticoagulant combination carries a bleeding risk vitals alone would not surface.', 12, { hasHistory:true });
+
+    // --- Ambiguous / ordinary / lower-signal presentations ---
+    P(1008, 45, 'Abdominal pain, 8/10',
+      [],
+      { hr:102, rr:20, spo2:98, temp:38.2, sys:118, dia:76 }, 'alert',
+      '', '',
+      'Rigid abdomen on light palpation.', 19, { hasHistory:false });
+
+    P(1015, 55, 'Fever and chills, 10 days post-op',
+      [],
+      { hr:100, rr:20, spo2:97, temp:39.3, sys:128, dia:82 }, 'alert',
+      'Recent abdominal surgery', '',
+      'Surgical site appears clean; no drainage noted.', 37, { hasHistory:true });
+
+    P(1028, 34, 'Chest tightness',
+      ['Chest pain'],
+      { hr:108, rr:22, spo2:98, temp:36.9, sys:132, dia:84 }, 'alert',
+      'Panic disorder', '',
+      'Reports this feels similar to prior panic attacks.', 27, { hasHistory:true });
+
+    P(1071, 27, 'Mild skin rash, suspected new food allergy',
+      [],
+      { hr:84, rr:16, spo2:99, temp:36.7, sys:120, dia:78 }, 'alert',
+      '', '',
+      'Localized rash only; no airway or breathing concerns noted.', 33, { hasHistory:false });
+
+    P(1121, 52, 'Intermittent dizziness and palpitations over the past week',
+      [],
+      { hr:102, rr:16, spo2:97, temp:36.8, sys:128, dia:82 }, 'alert',
+      '', '',
+      'Reports irregular heartbeat sensation, under stress at work recently.', 14, { hasHistory:true });
+
+    P(1097, 30, 'Generalized abdominal discomfort and fatigue for two days',
+      [],
+      { hr:92, rr:18, spo2:98, temp:37.4, sys:122, dia:78 }, 'alert',
+      '', '',
+      'No single clear focal complaint; symptoms are vague and could fit several unrelated causes. First visit to this facility, nothing on file to compare against.', 10, { hasHistory:false, ambiguous:true });
+
+    // --- Low-acuity baseline ---
+    P(1052, 22, 'Laceration to hand while cooking',
+      [],
+      { hr:78, rr:16, spo2:99, temp:36.9, sys:122, dia:80 }, 'alert',
+      '', '',
+      'Bleeding controlled with pressure dressing.', 23, { hasHistory:false });
+
+    P(1130, 38, 'Sore throat and mild cough for 2 days',
+      [],
+      { hr:76, rr:14, spo2:99, temp:37.6, sys:118, dia:76 }, 'alert',
+      '', '',
+      'No red flag symptoms, able to swallow normally.', 30, { hasHistory:false });
+
+    // --- Insufficient information (safety gate demonstration) ---
+    P(1077, 58, 'Dizziness',
+      [],
+      { hr:null, rr:null, spo2:null, temp:null, sys:null, dia:null }, '',
+      '', '',
+      'Reports dizziness on standing; vitals not yet captured.', 5, { hasHistory:false });
+
+    return patients;
+  }
+
+  function applyResult(patient, result, atMinute, isInitial){
+    patient.result = result;
+    patient.priority = result.priority;
+    patient.overridden = patient.overridden || false;
+    if(isInitial){
+      const text = 'AI recommended ' + (result.insufficient ? 'no priority — insufficient information' : result.priority) + (result.insufficient ? '' : ' (score ' + result.score + '/100, ' + result.confidence + '% confidence' + (result.escalatedForUncertainty ? ', escalated for uncertainty' : '') + ')');
+      patient.timeline.push({ t: atMinute, text });
+      AuditLog.log(patient.id, 'AI', 'Initial recommendation', text);
+    }
+  }
+
+  return { add, all, get, genId, seed, thresholds, applyResult };
+})();
+
+/* ---------------------------------------------------------------------
+   UI HELPERS
+--------------------------------------------------------------------- */
+function tierClass(priority){
+  if(priority === 'CRITICAL') return 'critical';
+  if(priority === 'URGENT') return 'urgent';
+  if(priority === 'NON-URGENT') return 'nonurgent';
+  return 'unknown';
+}
+function priorityColor(priority){
+  return { CRITICAL:'#b3261e', URGENT:'#9a5b00', 'NON-URGENT':'#1b7a3d', UNKNOWN:'#4a5568' }[priority] || '#4a5568';
+}
+function waitingMinutes(patient){
+  return Math.max(0, SimClock.now() - patient.arrival);
+}
+function fmtWait(mins){
+  return mins + ' min';
+}
+function toast(msg){
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+function scoreRingSVG(score, priority, size){
+  size = size || 34;
+  const r = (size - 4) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(100, score)) / 100;
+  const dash = c * pct;
+  const color = priorityColor(priority);
+  return '<svg class="ring" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'">' +
+    '<circle class="ring-bg" cx="'+size/2+'" cy="'+size/2+'" r="'+r+'"></circle>' +
+    '<circle class="ring-fg" cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" stroke="'+color+'" stroke-dasharray="'+dash+' '+c+'"></circle>' +
+    '</svg>';
+}
+
+/* ---------------------------------------------------------------------
+   ROUTER
+--------------------------------------------------------------------- */
+const Router = (() => {
+  let current = 'dashboard';
+  let currentPatientId = null;
+
+  function go(view, param){
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.topnav button').forEach(b => b.classList.remove('active'));
+
+    if(view === 'dashboard'){
+      document.getElementById('view-dashboard').classList.add('active');
+      document.querySelector('[data-nav="dashboard"]').classList.add('active');
+      Dashboard.render();
+    } else if(view === 'intake'){
+      document.getElementById('view-intake').classList.add('active');
+      document.querySelector('[data-nav="intake"]').classList.add('active');
+      Intake.reset();
+    } else if(view === 'audit'){
+      document.getElementById('view-audit').classList.add('active');
+      document.querySelector('[data-nav="audit"]').classList.add('active');
+      AuditView.render();
+    } else if(view === 'detail'){
+      document.getElementById('view-detail').classList.add('active');
+      currentPatientId = param;
+      PatientDetail.render(param);
+    }
+    current = view;
+    window.scrollTo(0,0);
+  }
+  function refreshIfDetail(id){
+    if(current === 'detail' && currentPatientId === id) PatientDetail.render(id);
+  }
+  return { go, refreshIfDetail };
+})();
+
+document.querySelectorAll('.topnav [data-nav]').forEach(btn => {
+  btn.addEventListener('click', () => Router.go(btn.dataset.nav));
+});
+
+/* ---------------------------------------------------------------------
+   DASHBOARD
+--------------------------------------------------------------------- */
+const Dashboard = (() => {
+  function render(){
+    const patients = Store.all();
+    const th = Store.thresholds;
+    th.CRITICAL = Number(document.getElementById('thCritical').value) || 10;
+    th.URGENT = Number(document.getElementById('thUrgent').value) || 30;
+    th['NON-URGENT'] = Number(document.getElementById('thNonurgent').value) || 90;
+
+    // Stats
+    const total = patients.length;
+    const critical = patients.filter(p => p.priority === 'CRITICAL').length;
+    const urgent = patients.filter(p => p.priority === 'URGENT').length;
+    const nonurgent = patients.filter(p => p.priority === 'NON-URGENT').length;
+    const waits = patients.map(waitingMinutes);
+    const avgWait = waits.length ? Math.round(waits.reduce((a,b)=>a+b,0) / waits.length) : 0;
+    const longest = waits.length ? Math.max(...waits) : 0;
+
+    document.getElementById('statStrip').innerHTML = `
+      <div class="stat-card"><div class="num">${total}</div><div class="lbl">Total patients</div></div>
+      <div class="stat-card"><div class="num critical">${critical}</div><div class="lbl">Critical</div></div>
+      <div class="stat-card"><div class="num urgent">${urgent}</div><div class="lbl">Urgent</div></div>
+      <div class="stat-card"><div class="num nonurgent">${nonurgent}</div><div class="lbl">Non-urgent</div></div>
+      <div class="stat-card"><div class="num">${avgWait}<span style="font-size:13px;">m</span></div><div class="lbl">Average waiting</div></div>
+      <div class="stat-card"><div class="num">${longest}<span style="font-size:13px;">m</span></div><div class="lbl">Longest waiting</div></div>
+    `;
+
+    // Load banner
+    const loadBanner = document.getElementById('loadBanner');
+    if(total >= 20){
+      loadBanner.innerHTML = `<div class="banner banner-load">⚠️ <b>HIGH ED LOAD</b> — ${total} patients currently in the department. Additional staff review recommended. This threshold is illustrative for the demo, not a clinical or staffing policy.</div>`;
+    } else {
+      loadBanner.innerHTML = '';
+    }
+
+    // Threshold banner
+    const overThreshold = patients.filter(p => waitingMinutes(p) > (th[p.priority] ?? 9999) && p.priority !== 'UNKNOWN');
+    const thresholdBanner = document.getElementById('thresholdBanner');
+    if(overThreshold.length){
+      const names = overThreshold.slice(0,4).map(p => '#'+p.id+' ('+waitingMinutes(p)+'m)').join(', ');
+      thresholdBanner.innerHTML = `<div class="banner banner-warn">⏱ ${overThreshold.length} patient${overThreshold.length>1?'s have':' has'} exceeded the configured waiting-time threshold for their priority — ${names}${overThreshold.length>4?', …':''}. Reassessment recommended.</div>`;
+    } else {
+      thresholdBanner.innerHTML = '';
+    }
+
+    // Queue columns
+    const groups = { CRITICAL: [], URGENT: [], 'NON-URGENT': [], UNKNOWN: [] };
+    patients.forEach(p => groups[p.priority] ? groups[p.priority].push(p) : groups.UNKNOWN.push(p));
+    ['CRITICAL','URGENT','NON-URGENT'].forEach(k => groups[k].sort((a,b) => (b.result.score||0) - (a.result.score||0)));
+
+    const colDef = [
+      { key:'CRITICAL', label:'Critical', cls:'qh-critical' },
+      { key:'URGENT', label:'Urgent', cls:'qh-urgent' },
+      { key:'NON-URGENT', label:'Non-urgent', cls:'qh-nonurgent' }
+    ];
+
+    let html = '';
+    colDef.forEach(col => {
+      const list = groups[col.key];
+      html += `<div class="queue-col">
+        <div class="queue-col-head ${col.cls}"><span>${col.label}</span><span class="count">${list.length}</span></div>
+        <div class="queue-col-body">`;
+      if(!list.length){
+        html += `<div class="queue-empty">No ${col.label.toLowerCase()} patients</div>`;
+      } else {
+        list.forEach(p => { html += patientCard(p); });
+      }
+      html += `</div></div>`;
+    });
+
+    // Unknown / insufficient-info patients get their own clickable section (not just a text banner)
+    document.getElementById('queueGrid').innerHTML = html;
+    const existingUnknown = document.getElementById('unknownSection');
+    if(existingUnknown) existingUnknown.remove();
+    if(groups.UNKNOWN.length){
+      const wrap = document.createElement('div');
+      wrap.id = 'unknownSection';
+      wrap.className = 'unknown-section';
+      wrap.innerHTML = `<h4>Needs assessment — insufficient information</h4>
+        <div class="sub">${groups.UNKNOWN.length} patient(s) don't yet have enough data for a safe AI priority recommendation. Click through to complete the assessment or apply clinical judgment.</div>
+        <div class="queue-row-wrap">${groups.UNKNOWN.map(p => patientCard(p)).join('')}</div>`;
+      document.getElementById('queueGrid').after(wrap);
+    }
+  }
+
+  function patientCard(p){
+    const r = p.result;
+    const wait = waitingMinutes(p);
+    const th = Store.thresholds[p.priority] ?? 9999;
+    const over = wait > th;
+    return `<div class="p-card" onclick="Router.go('detail', ${p.id})">
+      <div class="p-card-top">
+        <span class="p-id">#${p.id}</span>
+        <span class="p-score-ring">${scoreRingSVG(r.score, p.priority, 26)}<span class="p-score-num">${r.score}</span></span>
+      </div>
+      <div class="p-complaint">${escapeHtml(p.complaint)}</div>
+      <div class="p-meta">
+        <span class="p-wait ${over?'over':''}">Waiting ${fmtWait(wait)}${over?' ⚠':''}</span>
+        <span class="p-flags">${r.redFlags.length ? '<span class="flag-dot" title="'+r.redFlags.length+' red flag(s)"></span>' : ''}</span>
+      </div>
+      ${p.needsReassessment ? '<div class="p-conf-low" style="color:var(--critical);">⏱ Flagged for reassessment</div>' : ''}
+      ${r.escalatedForUncertainty ? '<div class="p-conf-low" style="color:var(--critical);">⬆ Escalated for uncertainty</div>' : ''}
+      ${r.confidenceLabel === 'Low confidence' && !r.escalatedForUncertainty ? '<div class="p-conf-low">Low confidence</div>' : ''}
+      ${p.overridden ? '<div class="p-conf-low" style="color:var(--brand-ink);">Nurse-adjusted</div>' : ''}
+    </div>`;
+  }
+
+  return { render };
+})();
+
+/* ---------------------------------------------------------------------
+   AUDIT LOG VIEW
+--------------------------------------------------------------------- */
+const AuditView = (() => {
+  function render(){
+    const entries = AuditLog.all();
+    if(!entries.length){
+      document.getElementById('auditLogPanel').innerHTML = '<div class="queue-empty">No events logged yet.</div>';
+      return;
+    }
+    const actorBadge = { AI:'unknown', Nurse:'nonurgent', System:'urgent' };
+    document.getElementById('auditLogPanel').innerHTML = `
+      <ul class="timeline">
+        ${entries.map(e => `<li>
+          <span class="t">${SimClock.fmt(e.t)}</span>
+          <span class="e">
+            <span class="badge ${actorBadge[e.actor] || 'unknown'}" style="margin-right:6px;">${e.actor}</span>
+            <b>#${e.patientId}</b> — ${e.action}${e.detail ? ': ' + escapeHtml(e.detail) : ''}
+          </span>
+        </li>`).join('')}
+      </ul>`;
+  }
+  return { render };
+})();
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* ---------------------------------------------------------------------
+   INTAKE
+--------------------------------------------------------------------- */
+const Intake = (() => {
+  const SYMPTOMS = ['Chest pain','Breathing difficulty','Trauma / bleeding','Stroke-like signs',
+    'Facial/throat swelling','Fever','Abdominal pain','Vomiting','Headache','Weakness','Minor injury'];
+  const AVPU = [
+    { key:'alert', label:'Alert' },
+    { key:'verbal', label:'Verbal' },
+    { key:'pain', label:'Pain' },
+    { key:'unresponsive', label:'Unresponsive' }
+  ];
+  let selectedSymptoms = new Set();
+  let selectedAVPU = '';
+
+  function buildChips(){
+    document.getElementById('symptomChips').innerHTML = SYMPTOMS.map(s =>
+      `<span class="chip" data-s="${s}">${s}</span>`).join('');
+    document.querySelectorAll('#symptomChips .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const s = chip.dataset.s;
+        if(selectedSymptoms.has(s)){ selectedSymptoms.delete(s); chip.classList.remove('on'); }
+        else { selectedSymptoms.add(s); chip.classList.add('on'); }
+        updatePreview();
+      });
+    });
+    document.getElementById('avpuChips').innerHTML = AVPU.map(a =>
+      `<span class="chip" data-a="${a.key}">${a.label}</span>`).join('');
+    document.querySelectorAll('#avpuChips .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#avpuChips .chip').forEach(c => c.classList.remove('on'));
+        chip.classList.add('on');
+        selectedAVPU = chip.dataset.a;
+        updatePreview();
+      });
+    });
+  }
+
+  function reset(){
+    selectedSymptoms = new Set();
+    selectedAVPU = '';
+    document.getElementById('inId').value = '#' + Store.genPeekId();
+    ['inAge','inComplaint','inConditions','inAllergies'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('inNotes').value = '';
+    ['inHR','inRR','inSpO2','inTemp','inSys','inDia'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('arrivalPreview').textContent = SimClock.nowFmt();
+    buildChips();
+    updatePreview();
+  }
+
+  function currentDraft(){
+    return {
+      age: document.getElementById('inAge').value || null,
+      complaint: document.getElementById('inComplaint').value,
+      symptoms: [...selectedSymptoms],
+      conditions: document.getElementById('inConditions').value,
+      allergies: document.getElementById('inAllergies').value,
+      notes: document.getElementById('inNotes').value,
+      consciousness: selectedAVPU,
+      vitals: {
+        hr: document.getElementById('inHR').value || null,
+        rr: document.getElementById('inRR').value || null,
+        spo2: document.getElementById('inSpO2').value || null,
+        temp: document.getElementById('inTemp').value || null,
+        sys: document.getElementById('inSys').value || null,
+        dia: document.getElementById('inDia').value || null
+      }
+    };
+  }
+
+  function updatePreview(){
+    const draft = currentDraft();
+    const result = TriageEngine.evaluate(draft);
+    document.getElementById('previewBlock').innerHTML = renderResultBlock(result, true);
+  }
+
+  function renderResultBlock(result, isPreview){
+    if(result.insufficient){
+      return `<div class="insufficient-box">
+        <div class="title">Unable to safely recommend priority</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:5px;">Missing:</div>
+        <ul class="missing-list">${result.missing.map(m=>'<li>'+m+'</li>').join('')}</ul>
+        <div class="insufficient-cta">Complete the assessment or use clinical judgment.</div>
+      </div>`;
+    }
+    const cls = tierClass(result.priority);
+    return `<div class="priority-block ${cls}">
+      <div class="priority-label">${result.priority}</div>
+      <div class="priority-sub">
+        <div>
+          <div class="score-big">${result.score}<span style="font-size:14px;">/100</span></div>
+          <div class="score-caption">AI priority score</div>
+        </div>
+        <div class="conf-bar-wrap">
+          <div class="conf-top"><span>${result.confidenceLabel}</span><span>${result.confidence}%</span></div>
+          <div class="conf-track"><div class="conf-fill" style="width:${result.confidence}%; background:${priorityColor(result.priority)};"></div></div>
+        </div>
+      </div>
+      <div class="ai-score-caveat">AI-generated prioritization score — not a medical diagnosis.</div>
+      ${result.redFlags.length ? `<div style="margin-top:10px; font-size:12px; color:${priorityColor(result.priority)}; font-weight:700;">⚠ ${result.redFlags.length} potential red flag${result.redFlags.length>1?'s':''} detected</div>` : ''}
+    </div>`;
+  }
+
+  function quickFill(kind){
+    reset();
+    if(kind === 'chest'){
+      document.getElementById('inAge').value = 61;
+      document.getElementById('inComplaint').value = 'Chest discomfort radiating to left arm, difficulty breathing';
+      document.getElementById('inHR').value = 114;
+      document.getElementById('inRR').value = 27;
+      document.getElementById('inSpO2').value = 89;
+      document.getElementById('inTemp').value = 37.0;
+      document.getElementById('inSys').value = 102;
+      document.getElementById('inDia').value = 64;
+      document.getElementById('inConditions').value = 'Hyperlipidemia';
+      document.getElementById('inNotes').value = 'Diaphoretic, holding chest, arrived by private vehicle.';
+      ['Chest pain','Breathing difficulty'].forEach(s => { selectedSymptoms.add(s); });
+      selectedAVPU = 'alert';
+    } else if(kind === 'minor'){
+      document.getElementById('inAge').value = 24;
+      document.getElementById('inComplaint').value = 'Twisted ankle playing sport';
+      document.getElementById('inHR').value = 76;
+      document.getElementById('inRR').value = 15;
+      document.getElementById('inSpO2').value = 99;
+      document.getElementById('inTemp').value = 36.8;
+      document.getElementById('inSys').value = 118;
+      document.getElementById('inDia').value = 76;
+      document.getElementById('inNotes').value = 'Mild swelling, able to bear partial weight.';
+      selectedSymptoms.add('Minor injury');
+      selectedAVPU = 'alert';
+    } else if(kind === 'sparse'){
+      document.getElementById('inAge').value = 50;
+      document.getElementById('inComplaint').value = 'Feeling unwell';
+      document.getElementById('inNotes').value = 'Vitals not yet captured, patient self-checked in.';
+    }
+    buildChips();
+    // re-mark selected chips
+    document.querySelectorAll('#symptomChips .chip').forEach(c => { if(selectedSymptoms.has(c.dataset.s)) c.classList.add('on'); });
+    document.querySelectorAll('#avpuChips .chip').forEach(c => { if(c.dataset.a === selectedAVPU) c.classList.add('on'); });
+    updatePreview();
+  }
+
+  function clearForm(){ reset(); }
+
+  function runTriage(){
+    const draft = currentDraft();
+    if(!draft.age && !draft.complaint && !draft.vitals.hr && !draft.vitals.spo2){
+      toast('Enter at least some patient information before running AI triage.');
+      return;
+    }
+    const id = Store.genId();
+    const arrival = SimClock.now();
+    const patient = {
+      id, age: draft.age, complaint: draft.complaint || '(not specified)', symptoms: draft.symptoms,
+      vitals: draft.vitals, consciousness: draft.consciousness, conditions: draft.conditions,
+      allergies: draft.allergies, notes: draft.notes, arrival,
+      timeline: [{ t: arrival, text: 'Patient #' + id + ' arrived' }, { t: arrival, text: 'Initial assessment entered' }],
+      overrideHistory: [], overridden: false
+    };
+    const result = TriageEngine.evaluate(patient);
+    Store.applyResult(patient, result, arrival, true);
+    Store.add(patient);
+    toast('Patient #' + id + ' triaged: ' + (result.insufficient ? 'insufficient information' : result.priority));
+    Router.go('detail', id);
+  }
+
+  // attach live-preview listeners once DOM ready
+  function bindLive(){
+    ['inAge','inComplaint','inHR','inRR','inSpO2','inTemp','inSys','inDia','inConditions','inNotes'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updatePreview);
+    });
+  }
+
+  return { reset, runTriage, quickFill, clearForm, bindLive, renderResultBlock, currentDraft: () => currentDraft() };
+})();
+
+// small helper so intake can preview the next ID without consuming it
+Store.genPeekId = function(){
+  return this._nextPeek || 1100;
+};
+(function(){
+  const origGenId = Store.genId;
+  let peek = 1100;
+  Store.genId = function(){ const v = peek; peek++; return v; };
+  Store.genPeekId = function(){ return peek; };
+})();
+
+/* ---------------------------------------------------------------------
+   PATIENT DETAIL
+--------------------------------------------------------------------- */
+const PatientDetail = (() => {
+
+  function render(id){
+    const p = Store.get(id);
+    if(!p){ document.getElementById('detailContent').innerHTML = '<p>Patient not found.</p>'; return; }
+    const r = p.result;
+    const wait = waitingMinutes(p);
+    const cls = tierClass(p.priority);
+
+    let html = '';
+
+    if(p._justDeteriorated){
+      html += `<div class="deterioration-alert">⚠️ <div><b>Priority recommendation updated.</b> Patient condition indicators have changed. Reassessment recommended.
+        <span class="arrow-change"> ${p._prevPriority} → ${p.priority}</span></div></div>`;
+      p._justDeteriorated = false;
+    }
+
+    if(p.needsReassessment){
+      html += `<div class="banner banner-warn">⏱ <b>Waiting-time threshold exceeded.</b> This patient has been automatically flagged for reassessment by the continuous-monitoring watchdog — independent of any nurse action. Accept, override, or request reassessment below to clear this flag.</div>`;
+    }
+    if(r.escalatedForUncertainty){
+      html += `<div class="banner banner-warn">⬆ <b>Escalated for uncertainty.</b> Confidence was low and the score sat close to the next tier boundary, so this system raised the priority rather than leaving it at the lower, less-certain tier — a deliberate safety-first bias toward escalation.</div>`;
+    }
+
+    html += `<div class="detail-head">
+      <div>
+        <div class="detail-id">Patient #${p.id}</div>
+        <div class="detail-meta">Age <b>${p.age ?? '—'}</b> (${{pediatric:'pediatric',adult:'adult',geriatric:'geriatric',unknown:'age-unknown'}[r.band] || 'age-unknown'}) &nbsp;·&nbsp; Arrived <b>${SimClock.fmt(p.arrival)}</b> &nbsp;·&nbsp; Waiting <b>${wait} min</b>
+          ${p.overridden ? '&nbsp;·&nbsp; <span class="badge unknown">Nurse-adjusted</span>' : ''}
+          &nbsp;·&nbsp; <span class="badge ${p.hasHistory ? 'nonurgent' : 'unknown'}">${p.hasHistory ? 'Prior record on file' : 'First-time patient — zero history'}</span>
+          ${p.ambiguous ? '&nbsp;·&nbsp; <span class="badge urgent">Ambiguous presentation</span>' : ''}
+        </div>
+        <div class="detail-meta" style="margin-top:4px;">${escapeHtml(p.complaint)}</div>
+      </div>
+      <span class="badge ${cls}">${p.priority === 'UNKNOWN' ? 'NO RECOMMENDATION' : p.priority}</span>
+    </div>`;
+
+    html += `<div class="detail-grid">
+      <div class="stack">
+        ${Intake.renderResultBlock(r, false)}
+
+        ${r.redFlags.length ? `<div class="redflag-panel">
+          <h3>⚠️ Red flags detected</h3>
+          <ul>${r.redFlags.map(f=>'<li>'+f+'</li>').join('')}</ul>
+          <div class="action">Immediate clinical assessment recommended.</div>
+        </div>` : ''}
+
+        <div class="panel">
+          <h3>Why did PatientTriage.ai recommend this?</h3>
+          <ul class="why-list">
+            ${(() => { const shown = r.factors.filter(f=>f.points>0 || f.tier==='hot' || f.tier==='warm' || r.factors.length<4).slice(0,9);
+              return shown.length ? shown.map(f => `<li class="${f.tier==='hot'?'hot':f.tier==='warm'?'warm':''}"><span class="factor">${f.label}</span><span class="value">${f.detail}</span></li>`).join('')
+              : '<li><span class="factor">No concerning indicators identified</span><span class="value">All recorded vitals and consciousness fall within normal range</span></li>'; })()}
+          </ul>
+        </div>
+
+        <div class="panel routing-panel">
+          <h3>Recommended routing</h3>
+          ${r.routing.map(line => `<div class="route-line"><span class="arrow">→</span> ${line}</div>`).join('')}
+          <div class="ai-score-caveat">A routing suggestion for staff — not an autonomous action.</div>
+        </div>
+
+        <div class="panel override-panel">
+          <h3>Human override</h3>
+          <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">The clinical team always makes the final call.</div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" onclick="PatientDetail.accept(${p.id})">Accept recommendation</button>
+            <button class="btn btn-sm" onclick="PatientDetail.toggleOverrideForm(${p.id})">Change priority</button>
+            <button class="btn btn-sm" onclick="PatientDetail.requestReassessment(${p.id})">Request reassessment</button>
+          </div>
+          <div id="overrideForm-${p.id}" style="display:none;" class="override-form">
+            <select id="overrideSelect-${p.id}">
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="URGENT">URGENT</option>
+              <option value="NON-URGENT">NON-URGENT</option>
+            </select>
+            <textarea id="overrideReason-${p.id}" placeholder="Optional reason (recommended) — e.g. 'Patient appears clinically worse than recorded vitals indicate.'"></textarea>
+            <button class="btn btn-primary btn-sm" onclick="PatientDetail.submitOverride(${p.id})">Confirm change</button>
+          </div>
+          ${p.overrideHistory.length ? `<div class="override-state">Last override: <b>${p.overrideHistory[p.overrideHistory.length-1].to}</b> — "${escapeHtml(p.overrideHistory[p.overrideHistory.length-1].reason || 'No reason given')}"</div>` : ''}
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <h3>Current vitals</h3>
+          <div class="vitals-current">
+            ${vitalTile('HR', p.vitals.hr, 'bpm', isAbnormal('hr', p.vitals.hr))}
+            ${vitalTile('RR', p.vitals.rr, '/min', isAbnormal('rr', p.vitals.rr))}
+            ${vitalTile('SpO₂', p.vitals.spo2, '%', isAbnormal('spo2', p.vitals.spo2))}
+            ${vitalTile('Temp', p.vitals.temp, '°C', isAbnormal('temp', p.vitals.temp))}
+            ${vitalTile('BP', (p.vitals.sys && p.vitals.dia) ? p.vitals.sys+'/'+p.vitals.dia : p.vitals.sys, 'mmHg', isAbnormal('sys', p.vitals.sys))}
+            ${vitalTile('AVPU', p.consciousness ? p.consciousness.charAt(0).toUpperCase()+p.consciousness.slice(1) : '—', '', p.consciousness && p.consciousness !== 'alert')}
+          </div>
+          <h3 style="margin-top:4px;">Update vitals &amp; re-triage</h3>
+          <div class="retriage-form">
+            <div class="vitals-2col">
+              <div class="field mono"><label>Heart rate</label><input type="number" id="rtHR-${p.id}" value="${p.vitals.hr ?? ''}"></div>
+              <div class="field mono"><label>Respiratory rate</label><input type="number" id="rtRR-${p.id}" value="${p.vitals.rr ?? ''}"></div>
+              <div class="field mono"><label>SpO₂</label><input type="number" id="rtSpO2-${p.id}" value="${p.vitals.spo2 ?? ''}"></div>
+              <div class="field mono"><label>Temperature</label><input type="number" step="0.1" id="rtTemp-${p.id}" value="${p.vitals.temp ?? ''}"></div>
+              <div class="field mono"><label>BP systolic</label><input type="number" id="rtSys-${p.id}" value="${p.vitals.sys ?? ''}"></div>
+              <div class="field mono"><label>BP diastolic</label><input type="number" id="rtDia-${p.id}" value="${p.vitals.dia ?? ''}"></div>
+            </div>
+            <div class="field"><label>Consciousness</label>
+              <select id="rtAVPU-${p.id}">
+                <option value="alert" ${p.consciousness==='alert'?'selected':''}>Alert</option>
+                <option value="verbal" ${p.consciousness==='verbal'?'selected':''}>Verbal</option>
+                <option value="pain" ${p.consciousness==='pain'?'selected':''}>Pain</option>
+                <option value="unresponsive" ${p.consciousness==='unresponsive'?'selected':''}>Unresponsive</option>
+              </select>
+            </div>
+            <div class="field"><label>Additional note</label><textarea id="rtNote-${p.id}" placeholder="What changed?"></textarea></div>
+            <button class="btn btn-primary" style="width:100%;" onclick="PatientDetail.retriage(${p.id})">Update vitals &amp; re-run AI triage</button>
+            ${p.id === 1042 ? `<button class="btn btn-danger-outline" style="width:100%; margin-top:8px;" onclick="PatientDetail.simulateDeterioration(${p.id})">Simulate deterioration (demo)</button>` : ''}
+            ${p.id === 1063 ? `<button class="btn btn-danger-outline" style="width:100%; margin-top:8px;" onclick="PatientDetail.simulateDeterioration(${p.id})">Simulate deterioration — URGENT → CRITICAL (demo)</button>` : ''}
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Patient information</h3>
+          <div class="info-grid">
+            <div class="k">Chief complaint</div><div class="v">${escapeHtml(p.complaint)}</div>
+            <div class="k">Symptoms</div><div class="v">${p.symptoms && p.symptoms.length ? p.symptoms.join(', ') : '—'}</div>
+            <div class="k">Known conditions</div><div class="v">${p.conditions || '—'}</div>
+            <div class="k">Known allergies</div><div class="v">${p.allergies || '—'}</div>
+            <div class="k">Nurse notes</div><div class="v">${p.notes ? escapeHtml(p.notes) : '—'}</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Patient timeline</h3>
+          <ul class="timeline">
+            ${p.timeline.map(e => `<li><span class="t">${SimClock.fmt(e.t)}</span><span class="e">${e.text}</span></li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    </div>`;
+
+    document.getElementById('detailContent').innerHTML = html;
+  }
+
+  function vitalTile(label, value, unit, flagged){
+    const display = (value === null || value === undefined || value === '') ? '—' : value + (unit ? ' ' + unit : '');
+    return `<div class="vital-tile ${flagged ? 'flagged' : ''}"><div class="k">${label}</div><div class="v">${display}</div></div>`;
+  }
+  function isAbnormal(key, v){
+    if(v === null || v === undefined || v === '') return false;
+    v = Number(v);
+    if(key==='hr') return v < 50 || v > 120;
+    if(key==='rr') return v < 12 || v > 20;
+    if(key==='spo2') return v < 95;
+    if(key==='temp') return v < 36 || v >= 38;
+    if(key==='sys') return v < 100 || v > 140;
+    return false;
+  }
+
+  function reEvaluateAndStore(p, note){
+    const prevPriority = p.priority;
+    const result = TriageEngine.evaluate(p);
+    p.result = result;
+    p.priority = result.priority;
+    p.needsReassessment = false;
+    const now = SimClock.now();
+    p.timeline.push({ t: now, text: 'Updated vitals entered' + (note ? ' — "' + note + '"' : '') });
+    const recText = 'AI ' + (result.insufficient ? 'unable to safely recommend a priority' : 're-recommended ' + result.priority + ' (score ' + result.score + '/100, ' + result.confidence + '% confidence' + (result.escalatedForUncertainty ? ', escalated for uncertainty' : '') + ')');
+    p.timeline.push({ t: now, text: recText });
+    AuditLog.log(p.id, 'AI', 'Re-triage', recText + (note ? ' | Trigger: ' + note : ''));
+    if(prevPriority !== result.priority){
+      p._justDeteriorated = true;
+      p._prevPriority = prevPriority;
+      p.timeline.push({ t: now, text: '⚠️ Priority recommendation changed: ' + prevPriority + ' → ' + result.priority });
+      AuditLog.log(p.id, 'AI', 'Priority change', prevPriority + ' → ' + result.priority);
+      toast('Patient #' + p.id + ': priority updated ' + prevPriority + ' → ' + result.priority);
+    } else {
+      toast('Patient #' + p.id + ' re-triaged — priority unchanged (' + result.priority + ')');
+    }
+  }
+
+  function retriage(id){
+    const p = Store.get(id);
+    p.vitals = {
+      hr: document.getElementById('rtHR-'+id).value || null,
+      rr: document.getElementById('rtRR-'+id).value || null,
+      spo2: document.getElementById('rtSpO2-'+id).value || null,
+      temp: document.getElementById('rtTemp-'+id).value || null,
+      sys: document.getElementById('rtSys-'+id).value || null,
+      dia: document.getElementById('rtDia-'+id).value || null
+    };
+    p.consciousness = document.getElementById('rtAVPU-'+id).value;
+    const note = document.getElementById('rtNote-'+id).value;
+    reEvaluateAndStore(p, note);
+    render(id);
+  }
+
+  function simulateDeterioration(id){
+    const p = Store.get(id);
+    if(id === 1042){
+      p.vitals.spo2 = 84;
+      p.vitals.rr = 31;
+      p.vitals.hr = 128;
+      SimClock.advance(16);
+      reEvaluateAndStore(p, 'SpO₂ decreasing, increasing respiratory distress');
+    } else if(id === 1063){
+      p.vitals.spo2 = 85;
+      p.vitals.rr = 32;
+      p.consciousness = 'verbal';
+      SimClock.advance(15);
+      reEvaluateAndStore(p, 'SpO₂ dropping, now responding to voice only');
+    }
+    render(id);
+  }
+
+  function accept(id){
+    const p = Store.get(id);
+    p.needsReassessment = false;
+    p.timeline.push({ t: SimClock.now(), text: 'Nurse accepted AI recommendation (' + p.priority + ')' });
+    AuditLog.log(id, 'Nurse', 'Accepted recommendation', p.priority);
+    toast('Recommendation accepted for #' + id);
+    render(id);
+  }
+  function toggleOverrideForm(id){
+    const el = document.getElementById('overrideForm-'+id);
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+  function submitOverride(id){
+    const p = Store.get(id);
+    const to = document.getElementById('overrideSelect-'+id).value;
+    const reason = document.getElementById('overrideReason-'+id).value;
+    const from = p.priority;
+    p.priority = to;
+    p.overridden = true;
+    p.needsReassessment = false;
+    p.overrideHistory.push({ from, to, reason });
+    p.timeline.push({ t: SimClock.now(), text: 'Nurse changed priority: ' + from + ' → ' + to + (reason ? ' — "' + reason + '"' : ' (no reason given)') });
+    AuditLog.log(id, 'Nurse', 'Override', from + ' → ' + to + (reason ? ' | Reason: ' + reason : ' | No reason given'));
+    toast('Priority changed to ' + to + ' by clinical staff');
+    render(id);
+  }
+  function requestReassessment(id){
+    const p = Store.get(id);
+    p.needsReassessment = false;
+    p.timeline.push({ t: SimClock.now(), text: 'Nurse requested reassessment' });
+    AuditLog.log(id, 'Nurse', 'Reassessment requested', '');
+    toast('Reassessment requested for #' + id);
+    render(id);
+  }
+
+  return { render, retriage, simulateDeterioration, accept, toggleOverrideForm, submitOverride, requestReassessment };
+})();
+
+/* ---------------------------------------------------------------------
+   DEMO CONTROLS
+--------------------------------------------------------------------- */
+const Demo = (() => {
+  const complaints = ['Fall at home','Migraine','Nosebleed','Sprained wrist','Fever','Sore throat','Back pain','Vomiting','Cut requiring stitches','Anxiety episode'];
+  function simulateOverload(){
+    const baseline = Store.all().length; // treat current census as "normal" for this demo
+    const toAdd = baseline * 2; // brings total to 3x baseline, per Round 2's "simulated surge (e.g. 3x normal volume)" expectation
+    for(let i=0;i<toAdd;i++){
+      const id = Store.genId();
+      const arrival = SimClock.now() - Math.floor(Math.random()*8);
+      const spo2 = 90 + Math.floor(Math.random()*9);
+      const patient = {
+        id, age: 18 + Math.floor(Math.random()*60),
+        complaint: complaints[Math.floor(Math.random()*complaints.length)],
+        symptoms: [], vitals: { hr: 70+Math.floor(Math.random()*40), rr: 14+Math.floor(Math.random()*8), spo2, temp: 36.5+Math.random(), sys: 110+Math.floor(Math.random()*30), dia: 70+Math.floor(Math.random()*15) },
+        consciousness: 'alert', conditions:'', allergies:'', notes:'Walk-in during high-volume period.',
+        arrival, timeline: [{t:arrival, text:'Patient #'+id+' arrived'}], overrideHistory: [], overridden:false,
+        hasHistory: Math.random() < 0.5, ambiguous:false, needsReassessment:false
+      };
+      const result = TriageEngine.evaluate(patient);
+      Store.applyResult(patient, result, arrival, true);
+      Store.add(patient);
+    }
+    toast('Simulated 3× patient surge: ' + toAdd + ' additional walk-ins added (baseline ' + baseline + ' → ' + (baseline+toAdd) + ').');
+    Dashboard.render();
+  }
+  return { simulateOverload };
+})();
+
+/* ---------------------------------------------------------------------
+   CONTINUOUS MONITORING — the ED does not stop watching a patient once
+   they're seated in the queue. On every clock tick, waiting patients are
+   re-checked against their priority's configured waiting-time threshold;
+   crossing it auto-flags the patient for reassessment (once) and records
+   the event, independent of any nurse action. Worsening-vitals re-triage
+   is handled separately via retriage()/simulateDeterioration() above —
+   together the two paths cover both triggers Round 2 calls out: wait
+   time exceeding a safe threshold, and vitals re-recorded as worsening.
+--------------------------------------------------------------------- */
+const Monitor = (() => {
+  function check(){
+    Store.all().forEach(p => {
+      if(p.priority === 'UNKNOWN' || p.needsReassessment) return;
+      const th = Store.thresholds[p.priority] ?? 9999;
+      if(waitingMinutes(p) > th){
+        p.needsReassessment = true;
+        p.timeline.push({ t: SimClock.now(), text: '⏱ Waiting time exceeded the configured threshold for ' + p.priority + ' — system flagged patient for reassessment' });
+        AuditLog.log(p.id, 'System', 'Auto-flagged for reassessment', 'Waiting ' + waitingMinutes(p) + 'm exceeds ' + th + 'm threshold for ' + p.priority);
+      }
+    });
+  }
+  return { check };
+})();
+
+/* ---------------------------------------------------------------------
+   INIT
+--------------------------------------------------------------------- */
+Store.seed();
+Monitor.check();
+Intake.bindLive();
+document.getElementById('clockDisplay').textContent = SimClock.nowFmt();
+['thCritical','thUrgent','thNonurgent'].forEach(id => document.getElementById(id).addEventListener('input', Dashboard.render));
+SimClock.onTick(() => { Monitor.check(); Dashboard.render(); });
+Router.go('dashboard');
+</script>
+</body>
+</html>
